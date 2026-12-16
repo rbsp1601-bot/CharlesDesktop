@@ -6,7 +6,7 @@ Charles is a small floating ring that sits on your Windows desktop. Talk to him 
 
 ## Install or update
 
-Download **Charles-Setup.zip** from the latest release, unzip it, and run `Charles-Setup.exe`. Once installed, Charles checks this page for new versions and updates himself.
+Run `Charles-Setup.exe` once. After that, Charles checks `updates/latest.json` here every few hours and updates himself.
 
 ## How it works
 
@@ -20,7 +20,7 @@ Download **Charles-Setup.zip** from the latest release, unzip it, and run `Charl
 ```
 npm install
 npm run build
-node tools/make-update.mjs "What changed"   # makes dist/charles-update.json for a release
+node tools/make-update.mjs "What changed"   # writes updates/, then commit and push to release
 ```
 
 The voice models go in `renderer/models/` (onnx-community/Kokoro-82M-v1.0-ONNX and onnx-community/whisper-base.en). The Windows installer is made with electron-builder (`--dir`), `tools/set-icon.mjs` and `makensis tools/installer.nsi`.

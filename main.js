@@ -445,7 +445,7 @@ async function pickVault() {
 }
 
 // ---------- automatic updates ----------
-// Checks GitHub for a newer Charles and swaps in the new program files (voice models stay as they are).
+// Checks GitHub (updates/ folder of the repo) for a newer Charles and swaps in the new program files (voice models stay as they are).
 const UPDATE_REPO = 'rbsp1601-bot/CharlesDesktop';
 const UPDATE_ASSET = 'charles-update.json';
 let updateReady = null; // version waiting for a restart
@@ -462,17 +462,18 @@ async function checkForUpdates(manual) {
   if (updateChecking || updateReady) { if (manual && updateReady) restartForUpdate(true); return; }
   updateChecking = true;
   try {
-    const res = await net.fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, { headers: { 'User-Agent': 'Charles', Accept: 'application/vnd.github+json' } });
+    const base = `https://raw.githubusercontent.com/${UPDATE_REPO}/main/updates/`;
+    const get = (f) => net.fetch(base + f + '?t=' + Date.now(), { headers: { 'User-Agent': 'Charles' }, cache: 'no-store' });
+    const res = await get('latest.json');
     if (!res.ok) throw new Error('GitHub said ' + res.status);
-    const rel = await res.json();
-    const latest = String(rel.tag_name || '').replace(/^v/, '');
+    const latest = String((await res.json()).version || '').replace(/^v/, '');
     if (!latest || !newerThan(latest, app.getVersion())) {
       if (manual) dialog.showMessageBox({ message: `Charles is up to date (version ${app.getVersion()}).`, buttons: ['OK'] });
       return;
     }
-    const asset = (rel.assets || []).find((a) => a.name === UPDATE_ASSET);
-    if (!asset) throw new Error('update file missing');
-    const pack = await (await net.fetch(asset.browser_download_url, { headers: { 'User-Agent': 'Charles' } })).json();
+    const packRes = await get(UPDATE_ASSET);
+    if (!packRes.ok) throw new Error('update file missing');
+    const pack = await packRes.json();
     if (String(pack.version) !== latest || !pack.files) throw new Error('update file looks wrong');
     // Write every file to a temporary name first, then swap them all in.
     const staged = [];
