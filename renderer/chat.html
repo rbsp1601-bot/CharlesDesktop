@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Charles</title>
+<link rel="stylesheet" href="common.css">
+<style>
+body{height:100vh;padding:0;box-sizing:border-box;user-select:text}
+.win{width:440px;height:620px;box-sizing:border-box;display:flex;flex-direction:column;border-radius:14px;background:var(--slate);border:1px solid rgba(250,250,250,.16);overflow:hidden}
+header{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);-webkit-app-region:drag;user-select:none}
+header .pill{width:36px}
+.who{flex:1;min-width:0}
+.name{font:600 17px 'JetBrains Mono',monospace;letter-spacing:.02em}
+.status{font:400 12px Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{-webkit-app-region:no-drag;width:44px;height:44px;border:0;border-radius:8px;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.icon-btn:hover{background:rgba(250,250,250,.08)}
+.icon-btn:focus-visible,.send:focus-visible,input:focus-visible,.action:focus-visible{outline:2px solid var(--ghost);outline-offset:2px}
+main{flex:1;display:flex;flex-direction:column;gap:10px;padding:18px 16px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(250,250,250,.2) transparent}
+.msg{max-width:84%;padding:10px 14px;border-radius:10px;font:400 14px/1.45 Inter,sans-serif;white-space:pre-wrap;word-wrap:break-word}
+.me{align-self:flex-end;max-width:78%;background:var(--ghost);color:var(--slate)}
+.him{align-self:flex-start;background:var(--bubble);color:var(--ghost)}
+.err{align-self:flex-start;background:var(--bubble);color:var(--ghost);border:1px solid rgba(250,250,250,.3)}
+.chip{align-self:flex-start;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:var(--charcoal);font:500 12px Inter,sans-serif;color:var(--ghost);border:0;cursor:pointer}
+.chip:hover{background:#34373a}
+.typing{align-self:flex-start;display:flex;gap:4px;padding:12px 14px;border-radius:10px;background:var(--bubble)}
+.typing i{display:block;width:5px;height:5px;border-radius:50%;background:var(--ghost);animation:blink 1s ease-in-out infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+.setup{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:10px;background:var(--bubble);font:400 14px/1.45 Inter,sans-serif}
+.setup b{font-weight:600}
+.action{align-self:flex-start;height:40px;padding:0 16px;border:0;border-radius:10px;background:var(--ghost);color:var(--charcoal);font:600 13px Inter,sans-serif;cursor:pointer}
+.action.ghost{background:transparent;color:var(--ghost);border:1px solid var(--line)}
+footer{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}
+input{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bubble);color:var(--ghost);font:400 14px Inter,sans-serif;outline:none}
+input::placeholder{color:#AEB4BA}
+.send{flex:none;width:44px;height:44px;border:0;border-radius:10px;background:var(--ghost);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.send.live{box-shadow:0 0 0 3px rgba(250,250,250,.25)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.empty{margin:auto;text-align:center;color:var(--muted);font:400 13px/1.6 Inter,sans-serif;max-width:300px}
+.empty kbd{font:500 12px 'JetBrains Mono',monospace;padding:1px 6px;border-radius:5px;background:var(--bubble);color:var(--ghost)}
+</style></head>
+<body>
+<div class="win">
+  <header>
+    <div class="pill" id="hglyph" data-state="idle"><div class="glyph" aria-hidden="true"><div class="g"><div class="r idle"></div><div class="r listening a"></div><div class="r listening b"></div><div class="r listening c"></div><div class="r thinking a"></div><div class="r thinking b"></div><div class="r speaking a"></div><div class="r speaking b"></div><div class="r speaking c"></div><div class="dot"><i></i></div></div></div></div>
+    <div class="who"><div class="name">Charles</div><div class="status" id="status">Idle</div></div>
+    <button class="icon-btn" id="newBtn" aria-label="New conversation" title="New conversation"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#BDBDBD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="icon-btn" id="minBtn" aria-label="Minimise"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#BDBDBD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button class="icon-btn" id="closeBtn" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#BDBDBD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
+  <main id="log" aria-live="polite"></main>
+  <footer>
+    <label for="msg" class="sr">Message Charles</label>
+    <input id="msg" type="text" placeholder="Type, or press Ctrl+Space to talk" autocomplete="off" spellcheck="true">
+    <button class="send" id="sendBtn" aria-label="Talk to Charles"><svg id="micIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2A2C2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg><svg id="sendIcon" style="display:none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2A2C2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </footer>
+</div>
+<script src="chat.js"></script>
+</body></html>

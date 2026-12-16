@@ -1,0 +1,38 @@
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:500;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:500;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:600;src:url(fonts/jetbrains-mono-latin-600-normal.woff2) format('woff2')}
+:root{--charcoal:#2A2C2E;--slate:#383E44;--bubble:#2C3136;--ghost:#FAFAFA;--muted:#BDBDBD;--line:rgba(250,250,250,.14)}
+html,body{margin:0;background:transparent;font-family:Inter,'Segoe UI Variable','Segoe UI',system-ui,sans-serif;color:var(--ghost);-webkit-font-smoothing:antialiased;user-select:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinr{to{transform:rotate(-360deg)}}
+@keyframes pulse{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.55);opacity:0}}
+@keyframes breathe{0%,100%{transform:scale(.93)}50%{transform:scale(1.05)}}
+@keyframes bar{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+/* The ring glyph, drawn at 120px and scaled to 26px like the approved mock. */
+.glyph{flex:none;width:26px;height:26px;overflow:hidden}
+.glyph .g{width:120px;height:120px;transform:scale(.2167);transform-origin:top left;position:relative}
+.glyph .g>div{position:absolute;border-radius:50%}
+.glyph .dot{inset:0!important;display:flex;align-items:center;justify-content:center;border-radius:0!important}
+.glyph .dot i{display:block;width:8px;height:8px;border-radius:50%;background:var(--ghost);transition:width .2s,height .2s}
+.glyph .r{display:none}
+[data-state=idle] .glyph .idle,[data-state=listening] .glyph .listening,[data-state=thinking] .glyph .thinking,[data-state=speaking] .glyph .speaking{display:block}
+[data-state=speaking] .glyph .dot i{width:14px;height:14px}
+.r.idle{inset:12px;border:1.5px solid var(--ghost);animation:breathe 5s ease-in-out infinite}
+.r.listening.a{inset:10px;border-radius:47% 53% 50% 50%!important;border:1.5px solid var(--ghost);animation:spin 2.2s linear infinite}
+.r.listening.b{inset:12px;border-radius:53% 47% 52% 48%!important;border:1.5px solid rgba(250,250,250,.6);animation:spinr 1.7s linear infinite}
+.r.listening.c{inset:11px;border-radius:50% 50% 46% 54%!important;border:1.5px solid rgba(250,250,250,.35);animation:spin 1.3s linear infinite}
+.r.thinking.a{inset:12px;border:1.5px dashed var(--ghost);animation:spin 3s linear infinite}
+.r.thinking.b{inset:30px;border:1.5px solid transparent;border-top-color:var(--ghost);animation:spinr .8s linear infinite}
+.r.speaking.a{inset:12px;border:1.5px solid var(--ghost)}
+.r.speaking.b{inset:12px;border:1.5px solid var(--ghost);animation:pulse 1.2s ease-out infinite}
+.r.speaking.c{inset:12px;border:1.5px solid var(--ghost);animation:pulse 1.2s ease-out .6s infinite}
+.pill{display:inline-flex;align-items:center;justify-content:center;height:36px;box-sizing:border-box;border-radius:18px;background:var(--charcoal);border:1px solid var(--line);box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+.bars{display:flex;align-items:center;gap:2px;height:12px}
+.bars i{display:block;width:2px;height:12px;border-radius:2px;background:var(--ghost);animation:bar .7s ease-in-out infinite}
+.bars i:nth-child(2){animation-delay:.13s}.bars i:nth-child(3){animation-delay:.26s}.bars i:nth-child(4){animation-delay:.39s}.bars i:nth-child(5){animation-delay:.52s}
+.dots{display:flex;gap:3px}
+.dots i{display:block;width:4px;height:4px;border-radius:50%;background:var(--ghost);animation:blink 1s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}

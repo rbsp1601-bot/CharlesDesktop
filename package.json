@@ -1,0 +1,75 @@
+{
+  "name": "charles",
+  "version": "1.2.0",
+  "description": "Charles, your personal desktop assistant",
+  "main": "main.js",
+  "scripts": {
+    "build": "esbuild src/capsule.js --bundle --format=iife --platform=browser --outfile=renderer/capsule.bundle.js --minify --log-level=warning",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --win nsis"
+  },
+  "keywords": [],
+  "author": "Riley",
+  "license": "ISC",
+  "dependencies": {
+    "@img/sharp-win32-x64": "^0.34.5",
+    "kokoro-js": "^1.2.1"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "resedit": "^3.1.1"
+  },
+  "productName": "Charles",
+  "build": {
+    "appId": "com.charles.assistant",
+    "productName": "Charles",
+    "files": [
+      "main.js",
+      "preload.js",
+      "voice-service.mjs",
+      "renderer/**/*",
+      "build/icon.png",
+      "build/tray.png",
+      "!node_modules/onnxruntime-node/bin/napi-v3/linux/**",
+      "!node_modules/onnxruntime-node/bin/napi-v3/darwin/**",
+      "!node_modules/onnxruntime-node/bin/napi-v3/win32/arm64/**",
+      "!node_modules/@img/sharp-linux*/**",
+      "!node_modules/@img/sharp-libvips-linux*/**",
+      "!node_modules/onnxruntime-web/**",
+      "!node_modules/@huggingface/transformers/dist/*.web*",
+      "!node_modules/@huggingface/transformers/dist/*.map",
+      "!**/*.map",
+      "!node_modules/@fontsource/**"
+    ],
+    "asar": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Charles",
+      "artifactName": "Charles-Setup.exe"
+    },
+    "compression": "normal",
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    }
+  }
+}

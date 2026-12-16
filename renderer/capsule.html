@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Charles</title>
+<link rel="stylesheet" href="common.css">
+<style>
+body{height:56px;overflow:hidden;display:flex;justify-content:center;align-items:flex-start;padding-top:4px;box-sizing:border-box}
+#cap{cursor:pointer;padding:0 5px;gap:0;transition:padding .28s cubic-bezier(.2,.8,.2,1),gap .28s;outline:none}
+#cap .extra{display:flex;align-items:center;gap:8px;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .32s cubic-bezier(.2,.8,.2,1),opacity .2s}
+#cap.open{padding:0 14px 0 5px;gap:8px}
+#cap.open .extra{max-width:320px;opacity:1}
+#label{font:500 12px Inter,sans-serif;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.fx{display:none}
+[data-state=listening] .fx.bars5,[data-state=speaking] .fx.bars4,[data-state=thinking] .fx.dots{display:flex}
+#cap:hover{border-color:rgba(250,250,250,.26)}
+</style></head>
+<body>
+<div id="cap" class="pill" data-state="idle" role="button" tabindex="0" aria-label="Charles. Click to open chat">
+  <div class="glyph" aria-hidden="true"><div class="g"><div class="r idle"></div><div class="r listening a"></div><div class="r listening b"></div><div class="r listening c"></div><div class="r thinking a"></div><div class="r thinking b"></div><div class="r speaking a"></div><div class="r speaking b"></div><div class="r speaking c"></div><div class="dot"><i></i></div></div></div>
+  <div class="extra"><span id="label"></span>
+    <div class="fx bars bars5"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="fx bars bars4"><i></i><i></i><i></i><i></i></div>
+    <div class="fx dots"><i></i><i></i><i></i></div>
+  </div>
+</div>
+<script src="capsule.bundle.js"></script>
+</body></html>
