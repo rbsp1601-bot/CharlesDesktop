@@ -764,7 +764,9 @@ app.whenReady().then(() => {
     const abs = vaultFile(rel);
     const type = abs && IMAGE_TYPES[path.extname(abs).toLowerCase()];
     if (!type || !fs.existsSync(abs)) return new Response('not found', { status: 404 });
-    return new Response(fs.readFileSync(abs), { headers: { 'Content-Type': type, 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; font-src app:" } });
+    let body = fs.readFileSync(abs);
+    if (type === 'image/svg+xml') { try { body = fixOldSpinArrows(body.toString('utf8')); } catch {} }
+    return new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; font-src app:" } });
   });
   protocol.handle('app', async (req) => {
     const u = new URL(req.url);
@@ -807,3 +809,36 @@ app.whenReady().then(() => {
 
 app.on('will-quit', () => { globalShortcut.unregisterAll(); stopBrain(); });
 app.on('window-all-closed', (e) => e.preventDefault());
+
+// Older drawings show spin as a curled arrow turning round. Swap those for the loading ring when shown.
+const SPIN_RING = (x, y, dir) => `<g transform="translate(${x} ${y})"><circle r="18" fill="none" stroke="#FAFAFA" stroke-opacity="0.3" stroke-width="4"/><circle r="18" fill="none" stroke="#FAFAFA" stroke-width="4" stroke-linecap="round" stroke-dasharray="16 97"><animateTransform attributeName="transform" type="rotate" from="0" to="${dir}360" dur="1s" repeatCount="indefinite"/></circle></g>`;
+function fixOldSpinArrows(svg) {
+  if (svg.includes('stroke-dasharray="16 97"')) return svg;
+  const attr = (tag, n) => { const m = tag.match(new RegExp('\\s' + n + '\\s*=\\s*"([^"]*)"')); return m ? m[1] : null; };
+  const re = /<(\/?)([a-zA-Z][\w:.-]*)\b[^>]*?(\/?)>/g;
+  const stack = [], swaps = []; let m;
+  while ((m = re.exec(svg))) {
+    const [tag, close, name, self] = m;
+    if (close) {
+      const top = stack.pop();
+      if (top && top.spin) swaps.push({ start: top.start, end: m.index + tag.length, ...top.spin });
+      continue;
+    }
+    if (name === 'animateTransform' && attr(tag, 'type') === 'rotate' && stack.length > 1) {
+      const nums = (s) => (s || '').trim().split(/[\s,]+/).map(Number);
+      let a, b;
+      if (attr(tag, 'values')) { const v = attr(tag, 'values').split(';'); a = nums(v[0]); b = nums(v[v.length - 1]); }
+      else { a = nums(attr(tag, 'from')); b = nums(attr(tag, 'to')); }
+      const turn = (b[0] || 0) - (a[0] || 0);
+      const cx = a[1] ?? b[1], cy = a[2] ?? b[2];
+      const parent = stack[stack.length - 1];
+      if (Math.abs(turn) >= 300 && Number.isFinite(cx) && Number.isFinite(cy) && !parent.spin) parent.spin = { x: cx, y: cy, dir: turn < 0 ? '-' : '' };
+    }
+    if (!self) stack.push({ name, start: m.index });
+  }
+  // Only arrows: a curved path, nothing boxy, not huge.
+  const ok = swaps.filter((s) => { const body = svg.slice(s.start, s.end); return (/\sd\s*=\s*"[^"]*[Aa]/.test(body) || /<(circle|ellipse)\b[^>]*stroke-dasharray/.test(body)) && !/<(rect|image|text)\b/.test(body) && body.length < 4000; });
+  ok.sort((p, q) => q.start - p.start);
+  for (const s of ok) { if (ok.some((o) => o !== s && o.start < s.start && o.end > s.end)) continue; svg = svg.slice(0, s.start) + SPIN_RING(s.x, s.y, s.dir) + svg.slice(s.end); }
+  return svg;
+}
