@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Charles Workshop</title>
+<link rel="stylesheet" href="common.css">
+<style>
+body{height:100vh;margin:0;user-select:none}
+.win{position:absolute;inset:0;display:flex;flex-direction:column;border-radius:14px;background:var(--slate);border:1px solid rgba(250,250,250,.16);overflow:hidden}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);-webkit-app-region:drag}
+header .pill{width:36px;flex:none}
+.who{flex:1;min-width:0}
+.title{font:600 17px 'JetBrains Mono',monospace;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font:400 12px Inter,sans-serif;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:10px;background:var(--bubble);-webkit-app-region:no-drag}
+.tabs button{height:34px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:var(--ghost);font:600 13px Inter,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ghost);color:var(--charcoal)}
+.btn{-webkit-app-region:no-drag;height:38px;padding:0 14px;border:1px solid rgba(250,250,250,.2);border-radius:10px;background:transparent;color:var(--ghost);font:600 13px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--ghost);color:var(--charcoal);border:0}
+.btn:hover{border-color:rgba(250,250,250,.4)}
+.icon-btn{-webkit-app-region:no-drag;width:40px;height:40px;border:0;border-radius:8px;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.icon-btn:hover{background:rgba(250,250,250,.08)}
+button:focus-visible{outline:2px solid var(--ghost);outline-offset:2px}
+.body{flex:1;display:flex;min-height:0}
+.side{width:270px;flex:none;box-sizing:border-box;padding:16px;border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:rgba(250,250,250,.2) transparent}
+.parts{width:300px;border-right:0;border-left:1px solid var(--line)}
+.label{font:600 12px Inter,sans-serif;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin:2px 0 6px}
+.step{display:flex;gap:10px;padding:10px;border-radius:10px;border:1px solid transparent;background:transparent;text-align:left;cursor:pointer;color:var(--muted);font:400 13px/1.4 Inter,sans-serif;width:100%}
+.step:hover{background:rgba(250,250,250,.04)}
+.step .n{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(250,250,250,.4);color:var(--ghost);font:600 11px Inter,sans-serif;box-sizing:border-box}
+.step.done{color:var(--ghost)} .step.done .n{background:var(--ghost);border-color:var(--ghost);color:var(--charcoal)}
+.step.on{background:var(--bubble);border-color:rgba(250,250,250,.2);color:var(--ghost)}
+.step .pic{display:inline-block;vertical-align:-2px;margin-left:6px;opacity:.75}
+.centre{flex:1;min-width:0;display:flex;flex-direction:column}
+.stage{flex:1;min-height:0;background:#31373D;display:flex;align-items:center;justify-content:center;position:relative;
+  background-image:linear-gradient(rgba(250,250,250,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(250,250,250,.05) 1px,transparent 1px);background-size:30px 30px}
+.stage img{max-width:calc(100% - 48px);max-height:calc(100% - 48px);object-fit:contain}
+.caption{position:absolute;left:16px;right:16px;bottom:12px;font:400 13px/1.4 Inter,sans-serif;color:var(--ghost);background:rgba(44,49,54,.92);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.empty{color:var(--muted);font:400 14px/1.6 Inter,sans-serif;text-align:center;max-width:360px}
+.player{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.play{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--ghost);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ticks{flex:1;display:flex;gap:4px}
+.ticks button{flex:1;height:14px;border:0;padding:5px 0;background:transparent;cursor:pointer}
+.ticks button i{display:block;height:4px;border-radius:2px;background:rgba(250,250,250,.2)}
+.ticks button.done i{background:var(--ghost)}
+.count{font:500 12px 'JetBrains Mono',monospace;white-space:nowrap}
+.part{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid rgba(250,250,250,.08);cursor:pointer;font:400 13px/1.35 Inter,sans-serif}
+.part input{appearance:none;flex:none;width:16px;height:16px;margin:1px 0 0;border-radius:4px;border:1.5px solid rgba(250,250,250,.6);cursor:pointer;display:grid;place-content:center}
+.part input:checked{background:var(--ghost);border-color:var(--ghost)}
+.part input:checked::after{content:'';width:8px;height:4px;border:solid var(--charcoal);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(1px,-1px)}
+.part small{display:block;color:var(--muted);font-size:12px}
+.part.have span{color:var(--muted)}
+.foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.safety{margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--bubble);border:1px solid var(--line);font:400 12px/1.5 Inter,sans-serif;color:var(--ghost)}
+.safety b{display:block;font-weight:600;margin-bottom:4px}
+.list{display:flex;flex-direction:column;gap:8px;width:420px}
+.list button{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bubble);color:var(--ghost);font:500 14px Inter,sans-serif;text-align:left;cursor:pointer}
+.list button:hover{border-color:rgba(250,250,250,.35)}
+.hide{display:none!important}
+</style></head>
+<body>
+<div class="win">
+  <header>
+    <div class="pill" data-state="idle"><div class="glyph" aria-hidden="true"><div class="g"><div class="r idle"></div><div class="r listening a"></div><div class="r listening b"></div><div class="r listening c"></div><div class="r thinking a"></div><div class="r thinking b"></div><div class="r speaking a"></div><div class="r speaking b"></div><div class="r speaking c"></div><div class="dot"><i></i></div></div></div></div>
+    <div class="who"><div class="title" id="title">Workshop</div><div class="sub" id="sub">Your builds</div></div>
+    <div class="tabs hide" id="tabs" role="tablist" aria-label="Views"></div>
+    <button class="btn hide" id="allBtn">All builds</button>
+    <button class="btn hide" id="obsBtn">Open in Obsidian</button>
+    <button class="icon-btn" id="minBtn" aria-label="Minimise"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#BDBDBD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    <button class="icon-btn" id="maxBtn" aria-label="Maximise"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#BDBDBD" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+    <button class="icon-btn" id="closeBtn" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#BDBDBD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
+  <div class="body">
+    <nav class="side hide" id="steps" aria-label="Steps"></nav>
+    <div class="centre">
+      <div class="stage" id="stage"></div>
+      <div class="player hide" id="player">
+        <button class="play" id="playBtn" aria-label="Play steps"><svg id="playIcon" width="16" height="16" viewBox="0 0 24 24" fill="#2A2C2E" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button>
+        <div class="ticks" id="ticks"></div>
+        <span class="count" id="count"></span>
+      </div>
+    </div>
+    <aside class="side parts hide" id="parts" aria-label="Parts"></aside>
+  </div>
+</div>
+<script src="workshop.js"></script>
+</body></html>

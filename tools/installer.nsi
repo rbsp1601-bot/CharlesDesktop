@@ -28,7 +28,7 @@ Section "Install"
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "Charles"
   WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\Charles.exe"
   WriteRegStr HKCU "${UNKEY}" "Publisher" "Charles"
-  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.2.0"
+  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.3.0"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall Charles.exe"'
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1

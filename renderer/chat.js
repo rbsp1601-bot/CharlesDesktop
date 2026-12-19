@@ -38,6 +38,14 @@ function render(item, store = true) {
     el = document.createElement('div');
     el.className = 'msg ' + item.t;
     el.innerHTML = fmt(item.text);
+  } else if (item.t === 'build') {
+    el = buildCard(item.file);
+  } else if (item.t === 'sketch') {
+    el = document.createElement('button');
+    el.className = 'sketch';
+    el.title = 'Open in Obsidian';
+    el.innerHTML = `<img alt="Sketch by Charles" src="${vaultImg(item.file)}">`;
+    el.addEventListener('click', () => C.openVaultFile(item.file));
   } else if (item.t === 'edit') {
     el = document.createElement('button');
     el.className = 'chip';
@@ -49,6 +57,36 @@ function render(item, store = true) {
   if (typingEl) log.insertBefore(el, typingEl); else log.appendChild(el);
   if (store) { history.push(item); saveHistory(); }
   scroll();
+}
+
+function vaultImg(rel) { return 'vault://v/' + rel.split('/').map(encodeURIComponent).join('/') + '?t=' + Date.now(); }
+
+function buildCard(file) {
+  const el = document.createElement('div');
+  el.className = 'build';
+  el.innerHTML = '<div class="bp"></div><div class="bb"><div class="bt">Build plan</div></div>';
+  const fill = async () => {
+    const b = await C.readBuild(file);
+    if (!b) { el.querySelector('.bt').textContent = 'Build plan (not found)'; return; }
+    const pic = (b.views[0] && b.views[0].file) || (b.steps.find((x) => x.image) || {}).image;
+    el.querySelector('.bp').innerHTML = pic ? `<img alt="${esc(b.title)} blueprint" src="${vaultImg(pic)}">` : '';
+    el.querySelector('.bp').classList.toggle('none', !pic);
+    const chips = [b.time, b.level, b.cost && b.cost + ' of parts', b.prints && (b.prints + (b.prints === '1' ? ' print' : ' prints'))].filter(Boolean)
+      .map((c) => `<span class="bc">${esc(c)}</span>`).join('');
+    const have = b.parts.filter((x) => x.have).length;
+    const rows = b.parts.filter((x) => !x.have).slice(0, 2).map((x) => `<div class="br"><span class="bx"></span><span>${esc(x.name)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span></div>`).join('');
+    el.querySelector('.bb').innerHTML = `<div class="bt">${esc(b.title)}</div>${chips ? `<div class="bcs">${chips}</div>` : ''}` +
+      (b.parts.length ? `<div class="bl">Parts · ${have} of ${b.parts.length} ready</div>${rows}` : '') +
+      `<div class="bbtns"><button class="action">Open Workshop</button><button class="action ghost">Steps (${b.steps.length})</button></div>`;
+    const [openBtn, stepsBtn] = el.querySelectorAll('button');
+    openBtn.onclick = () => C.openWorkshop(file);
+    stepsBtn.onclick = () => C.openWorkshop(file);
+    el.querySelector('.bp').onclick = () => C.openWorkshop(file);
+    scroll();
+  };
+  fill();
+  C.onBuildChanged((rel) => { if (rel === file) fill(); });
+  return el;
 }
 
 function showEmpty() {
@@ -142,8 +180,13 @@ C.onReply((r) => {
   const live = liveEl; liveEl = null; liveText = '';
   if (r.error === 'stopped') { if (live && live.textContent.trim()) { history.push({ t: 'him', text: live.textContent }); saveHistory(); } return; }
   if (r.error) { if (live) live.remove(); render({ t: 'err', text: 'Something went wrong: ' + r.error }); return; }
-  if (live) { live.innerHTML = fmt(r.text); history.push({ t: 'him', text: r.text }); saveHistory(); log.appendChild(live); scroll(); return; }
-  render({ t: 'him', text: r.text });
+  if (live) { live.innerHTML = fmt(r.text); history.push({ t: 'him', text: r.text }); saveHistory(); log.appendChild(live); scroll(); }
+  else render({ t: 'him', text: r.text });
+  // Build plans and sketches Charles wrote get their own cards under his reply.
+  for (const f of r.edits || []) {
+    if (/^Builds\/[^/]+\.md$/.test(f)) render({ t: 'build', file: f });
+    else if (/^Charles\/Sketches\/.+\.svg$/i.test(f)) render({ t: 'sketch', file: f });
+  }
 });
 C.onState(({ state, label }) => {
   hglyph.dataset.state = state;

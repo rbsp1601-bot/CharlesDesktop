@@ -37,6 +37,9 @@ function saveSettings() {
 protocol.registerSchemesAsPrivileged([{
   scheme: 'app',
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+}, {
+  scheme: 'vault',
+  privileges: { standard: true, secure: true, supportFetchAPI: true },
 }]);
 
 let capsuleWin = null;
@@ -184,6 +187,39 @@ Limits (follow strictly):
 - Never delete or rename a note, and never overwrite large parts of an existing note Riley wrote, unless Riley clearly asks. Prefer adding to notes.
 - You cannot run programs or commands. If Riley asks for something you can't do, say so briefly and suggest the nearest thing you can.
 - You may look things up on the web when it helps.
+
+Workshop (Riley makes gadgets at home: Bambu Lab A1 mini 3D printer, soldering kit, basic hand and power tools):
+When Riley asks how to make or build something, or asks for a plan or blueprint, write a build plan that the Charles app shows as a card in the chat and in its Workshop window:
+- Make a folder Builds/<Title>/ and a note Builds/<Title>.md in exactly this shape:
+  ---
+  type: build
+  title: Mini wood lathe
+  time: About 3 hours
+  level: Beginner
+  cost: About $45
+  prints: 1
+  views:
+    - Side | side.svg
+    - Top | top.svg
+    - Exploded | exploded.svg
+  ---
+  One or two plain sentences on what it is and how it works.
+  ## Parts
+  - [ ] 18 mm plywood, 500 x 150 mm | base
+  - [x] Your drill | you have this
+  ## Steps
+  1. Print the drill cradle on the A1 mini (about 2 hours). ![[step-1.svg]]
+  2. ...
+  ## Safety
+  - ...
+  ## Sources
+  - [Name](url)
+- Parts: one "- [ ]" line each, with a short note after " | ". Tick ("- [x]") what Riley already owns. Use metric sizes and Australian dollars, realistic part names Riley can buy at Bunnings, Jaycar or online, and name 3D printed parts as "(3D printed)". Steps: numbered, one action each, plain words; add a picture to a step when it helps.
+- Drawings: write each view and step picture as an SVG file in Builds/<Title>/. Blueprint style on a dark background: no background rect, viewBox about 900 x 420, stroke="#FAFAFA" fill="none" stroke-width 2, round caps; dimension lines dashed (stroke-dasharray "4 4") with sizes in mm; labels as <text> with fill="#FAFAFA" stroke="none" font-family="JetBrains Mono, monospace" font-size 14 to 16, numbered to match the parts; dashed outline for 3D printed parts; keep labels clear of lines and inside the viewBox. Animations: use SMIL only (<animate>, <animateTransform>, <animateMotion>) to show movement, such as a spinning chuck or a part sliding into place. Never use <script>, <foreignObject>, event handlers, external links or images.
+- If a 3D printed part is needed, you may also write an OpenSCAD file (.scad) for it in the build folder and mention it.
+- Look things up on the web for real dimensions and proven designs, keep it safe (mains power, lithium batteries, lasers and spinning tools need clear warnings), and list your sources.
+- For a quick sketch or diagram that isn't a whole build, write one SVG in the same style to Charles/Sketches/<name>.svg; the app shows it in the chat.
+- Your spoken reply stays short: say what you made, for example "Here's the plan for your mini lathe. It's about three hours of work."
 After you change a note, mention it in a few words (for example "Added it to your to-dos").`;
 
 let currentChild = null;
@@ -337,6 +373,146 @@ function askClaude(text) {
 
 // Warm the brain up in the background so the first question is quick too.
 function warmBrain() { if (!brain && findClaude() && fs.existsSync(settings.vaultPath)) startBrain(); }
+
+// ---------- Workshop: build plans and drawings in the vault ----------
+const IMAGE_TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
+
+function vaultFile(rel) {
+  const root = path.resolve(settings.vaultPath);
+  const p = path.resolve(root, String(rel || ''));
+  return p === root || p.startsWith(root + path.sep) ? p : null;
+}
+
+// Finds a drawing named in a build note: in the build's folder, beside the note, or anywhere under Builds/.
+function findAsset(noteRel, name) {
+  if (!name || /[\\/]\.\.|^\.\./.test(name)) return null;
+  const noteDir = path.posix.dirname(noteRel);
+  const base = path.posix.basename(noteRel, '.md');
+  for (const cand of [path.posix.join(noteDir, base, name), path.posix.join(noteDir, name), name]) {
+    const f = vaultFile(cand); if (f && fs.existsSync(f)) return cand;
+  }
+  const want = path.posix.basename(name);
+  const stack = ['Builds', 'Charles']; let n = 0;
+  while (stack.length && n < 2000) {
+    const d = stack.pop(); const abs = vaultFile(d); if (!abs) continue;
+    let ents = []; try { ents = fs.readdirSync(abs, { withFileTypes: true }); } catch { continue; }
+    for (const e of ents) { n++; const r = d + '/' + e.name; if (e.isDirectory()) stack.push(r); else if (e.name === want) return r; }
+  }
+  return null;
+}
+
+function parseBuild(rel) {
+  const abs = vaultFile(rel); if (!abs || !rel.endsWith('.md')) return null;
+  let text; try { text = fs.readFileSync(abs, 'utf8'); } catch { return null; }
+  const lines = text.split(/\r?\n/);
+  const meta = { views: [] };
+  let i = 0;
+  if (lines[0] && lines[0].trim() === '---') {
+    let key = null;
+    for (i = 1; i < lines.length && lines[i].trim() !== '---'; i++) {
+      const l = lines[i];
+      const item = l.match(/^\s+-\s+(.*)$/);
+      if (item && key === 'views') {
+        const [label, file] = item[1].includes('|') ? item[1].split('|').map((x) => x.trim()) : [item[1].replace(/\.\w+$/, ''), item[1].trim()];
+        meta.views.push({ label, file });
+        continue;
+      }
+      const kv = l.match(/^([A-Za-z_]+):\s*(.*)$/);
+      if (kv) { key = kv[1]; if (kv[2] && key !== 'views') meta[key] = kv[2].replace(/^["']|["']$/g, ''); }
+    }
+    i++;
+  }
+  if (meta.type !== 'build') return null;
+  const b = { file: rel, title: meta.title || path.posix.basename(rel, '.md'), time: meta.time || '', level: meta.level || '', cost: meta.cost || '', prints: meta.prints || '', intro: '', views: [], parts: [], steps: [], safety: [], sources: [] };
+  let section = '';
+  for (; i < lines.length; i++) {
+    const l = lines[i];
+    const h = l.match(/^##\s+(.*)$/);
+    if (h) { section = h[1].trim().toLowerCase(); continue; }
+    if (!section) { if (l.trim() && !l.startsWith('#')) b.intro += (b.intro ? ' ' : '') + l.trim(); continue; }
+    if (section.startsWith('part') || section.startsWith('material')) {
+      const m = l.match(/^\s*- \[([ xX])\]\s+(.*)$/);
+      if (m) { const [name, ...note] = m[2].split(' | '); b.parts.push({ line: i, have: m[1] !== ' ', name: name.trim(), note: note.join(' | ').trim() }); }
+    } else if (section.startsWith('step')) {
+      const m = l.match(/^\s*(\d+)[.)]\s+(.*)$/);
+      if (m) {
+        const emb = m[2].match(/!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/);
+        b.steps.push({ text: m[2].replace(/!\[\[[^\]]*\]\]/g, '').trim(), image: emb ? findAsset(rel, emb[1].trim()) : null });
+      }
+    } else if (section.startsWith('safety')) {
+      const m = l.match(/^\s*[-*]\s+(.*)$/); if (m) b.safety.push(m[1].trim());
+    } else if (section.startsWith('source')) {
+      const m = l.match(/^\s*[-*]\s+(.*)$/); if (m) b.sources.push(m[1].replace(/\[([^\]]+)\]\(([^)]+)\)/, '$1 ($2)').trim());
+    }
+  }
+  for (const v of meta.views) { const f = findAsset(rel, v.file); if (f) b.views.push({ label: v.label, file: f }); }
+  return b;
+}
+
+function listBuilds() {
+  const dir = vaultFile('Builds'); const out = [];
+  try {
+    for (const e of fs.readdirSync(dir)) {
+      if (!e.endsWith('.md')) continue;
+      const b = parseBuild('Builds/' + e);
+      if (b) { let t = 0; try { t = fs.statSync(path.join(dir, e)).mtimeMs; } catch {} out.push({ file: b.file, title: b.title, time: t }); }
+    }
+  } catch {}
+  return out.sort((a, c) => c.time - a.time);
+}
+
+let workshopWin = null;
+let workshopFile = null;
+let watched = null;
+function watchBuild(rel) {
+  if (watched) { fs.unwatchFile(watched); watched = null; }
+  const abs = rel && vaultFile(rel); if (!abs) return;
+  watched = abs;
+  fs.watchFile(abs, { interval: 1500 }, () => { if (workshopWin && !workshopWin.isDestroyed()) workshopWin.webContents.send('build-changed', rel); broadcast('build-changed', rel); });
+}
+
+function openWorkshop(rel) {
+  workshopFile = rel || workshopFile;
+  if (!workshopWin || workshopWin.isDestroyed()) {
+    const W = 1120, H = 760;
+    const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    workshopWin = new BrowserWindow({
+      width: W, height: H, minWidth: 860, minHeight: 560,
+      x: Math.round(d.x + (d.width - W) / 2), y: Math.round(d.y + (d.height - H) / 2),
+      frame: false, transparent: true, resizable: true, show: false, title: 'Charles Workshop',
+      backgroundColor: '#00000000', icon: path.join(__dirname, 'build', 'icon.png'),
+      webPreferences: { preload: path.join(__dirname, 'preload.js') },
+    });
+    workshopWin.loadURL('app://charles/workshop.html');
+    workshopWin.once('ready-to-show', () => workshopWin.show());
+    workshopWin.on('closed', () => { workshopWin = null; watchBuild(null); });
+  } else { workshopWin.show(); workshopWin.focus(); }
+  watchBuild(workshopFile);
+  workshopWin.webContents.send('open-build', workshopFile);
+}
+
+ipcMain.handle('read-build', (_e, rel) => parseBuild(rel));
+ipcMain.handle('list-builds', () => listBuilds());
+ipcMain.handle('workshop-file', () => workshopFile);
+ipcMain.on('open-workshop', (_e, rel) => { if (rel) workshopFile = rel; openWorkshop(rel); });
+ipcMain.on('select-build', (_e, rel) => { workshopFile = rel; watchBuild(rel); });
+ipcMain.on('workshop-close', () => workshopWin && workshopWin.close());
+ipcMain.on('workshop-minimise', () => workshopWin && workshopWin.minimize());
+ipcMain.on('workshop-maximise', () => { if (!workshopWin) return; if (workshopWin.isMaximized()) workshopWin.unmaximize(); else workshopWin.maximize(); });
+ipcMain.handle('toggle-part', (_e, rel, line, have) => {
+  const abs = vaultFile(rel); if (!abs) return false;
+  const lines = fs.readFileSync(abs, 'utf8').split(/(\r?\n)/);
+  // split keeps separators at odd indexes, so text line n is at index 2n
+  const idx = line * 2; if (!/^\s*- \[[ xX]\]/.test(lines[idx] || '')) return false;
+  lines[idx] = lines[idx].replace(/\[[ xX]\]/, have ? '[x]' : '[ ]');
+  fs.writeFileSync(abs, lines.join(''));
+  return true;
+});
+ipcMain.on('open-build-folder', (_e, rel) => {
+  const abs = vaultFile(rel); if (!abs) return;
+  const dir = abs.replace(/\.md$/, '');
+  shell.openPath(fs.existsSync(dir) ? dir : path.dirname(abs));
+});
 
 // ---------- voice service (native speech models) ----------
 let voiceProc = null;
@@ -522,6 +698,7 @@ function rebuildTray() {
     })) },
     { type: 'separator' },
     { label: 'Move Charles back to the top', click: () => { settings.capsulePos = null; saveSettings(); const p = topCentre(CAPSULE_W, 6); capsuleWin.setPosition(p.x, p.y); } },
+    { label: 'Workshop', click: () => openWorkshop(null) },
     { label: 'Open vault in Obsidian', click: () => shell.openExternal(`obsidian://open?vault=${encodeURIComponent(path.basename(settings.vaultPath))}`) },
     { label: 'Change vault folder…', click: () => pickVault() },
     { label: updateReady ? `Restart to finish updating (v${updateReady})` : 'Check for updates', click: () => checkForUpdates(true) },
@@ -545,6 +722,14 @@ app.on('second-instance', () => toggleChat(true));
 
 app.whenReady().then(() => {
   const root = path.join(__dirname, 'renderer');
+  protocol.handle('vault', async (req) => {
+    const u = new URL(req.url);
+    const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+    const abs = vaultFile(rel);
+    const type = abs && IMAGE_TYPES[path.extname(abs).toLowerCase()];
+    if (!type || !fs.existsSync(abs)) return new Response('not found', { status: 404 });
+    return new Response(fs.readFileSync(abs), { headers: { 'Content-Type': type, 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; font-src app:" } });
+  });
   protocol.handle('app', async (req) => {
     const u = new URL(req.url);
     const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
