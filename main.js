@@ -262,6 +262,16 @@ function relToVault(p) {
 
 // Charles keeps one Claude Code process warm between messages, so replies start fast.
 let brain = null; // { child, buf, turn, key }
+let brainSafe = false; // after an error: fresh session, fewer extras
+
+const LOG_FILE = path.join(app.getPath('userData'), 'charles-log.txt');
+function logLine(...parts) {
+  try {
+    const line = `[${new Date().toISOString()}] ` + parts.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ').slice(0, 4000) + '\n';
+    if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 512 * 1024) fs.renameSync(LOG_FILE, LOG_FILE + '.old');
+    fs.appendFileSync(LOG_FILE, line);
+  } catch {}
+}
 
 function brainKey() { return [settings.vaultPath, settings.model, today()].join('|'); }
 
@@ -281,13 +291,14 @@ function startBrain() {
     '--input-format', 'stream-json',
     '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--model', settings.model,
-    '--effort', 'low',
+    ...(brainSafe ? [] : ['--effort', 'low']),
     '--append-system-prompt-file', personaFile(),
     '--permission-mode', 'acceptEdits',
     '--allowedTools', 'Read', 'Write', 'Edit', 'MultiEdit', 'Glob', 'Grep', 'LS', 'WebSearch', 'WebFetch',
     '--disallowedTools', 'Bash', 'PowerShell', 'NotebookEdit', 'KillShell', 'BashOutput', 'TodoWrite', 'Task', 'Agent',
   ];
-  if (settings.sessionId) args.push('--resume', settings.sessionId);
+  if (settings.sessionId && !brainSafe) args.push('--resume', settings.sessionId);
+  logLine('start brain', exe, brainSafe ? '(safe mode)' : '', settings.sessionId && !brainSafe ? 'resume ' + settings.sessionId : 'new session');
 
   const useShell = /\.cmd$/i.test(exe);
   const finalArgs = useShell ? args.map((x) => (/[\s"&|<>^]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x)) : args;
@@ -307,9 +318,10 @@ function startBrain() {
       handleBrainEvent(me, ev);
     }
   });
-  child.stderr.on('data', (d) => { me.err = (me.err + d.toString('utf8')).slice(-2000); });
+  child.stderr.on('data', (d) => { const t = d.toString('utf8'); me.err = (me.err + t).slice(-2000); logLine('stderr', t.trim()); });
   child.on('error', (e) => { finishTurn(me, { error: String(e.message || e) }); if (brain === me) brain = null; });
   child.on('close', (code) => {
+    logLine('brain closed, code', String(code));
     if (brain === me) brain = null;
     const t = me.turn;
     if (t) {
@@ -356,12 +368,30 @@ function handleBrainEvent(me, ev) {
     return;
   }
   if (ev.type === 'result') {
-    if (ev.is_error && !t.text.trim()) finishTurn(me, { error: (typeof ev.result === 'string' && ev.result) || 'Something went wrong.' });
+    if (ev.is_error || ev.subtype !== 'success') logLine('result', { subtype: ev.subtype, is_error: ev.is_error, result: ev.result, errors: ev.errors, stop_reason: ev.stop_reason });
+    if (ev.is_error && !t.text.trim()) {
+      const detail = [typeof ev.result === 'string' && ev.result, Array.isArray(ev.errors) && ev.errors.join('; '), ev.subtype && ev.subtype !== 'success' && ev.subtype, me.err.trim().split('\n').slice(-2).join(' ')].filter(Boolean).join(' · ');
+      finishTurn(me, { error: detail || 'Something went wrong.', retryable: true });
+    }
     else finishTurn(me, { text: (t.text.trim() || (typeof ev.result === 'string' ? ev.result : '')).trim(), edits: t.edits });
   }
 }
 
-function askClaude(text) {
+async function askClaude(text) {
+  const r = await askClaudeOnce(text);
+  if (r && r.error && r.error !== 'stopped' && !['not-installed', 'no-vault', 'not-logged-in'].includes(r.error)) {
+    // Something went wrong: start a fresh, plain session and try once more.
+    logLine('turn failed, retrying fresh:', r.error);
+    stopBrain(); settings.sessionId = null; brainSafe = true; saveSettings();
+    const r2 = await askClaudeOnce(text);
+    if (r2 && r2.error) logLine('retry failed too:', r2.error);
+    if (r2 && r2.error && r2.error !== 'stopped') r2.error += ' (details are in ' + LOG_FILE + ')';
+    return r2;
+  }
+  return r;
+}
+
+function askClaudeOnce(text) {
   return new Promise((resolve) => {
     if (brain && brain.key !== brainKey()) { if (brain.key.split('|')[2] !== today()) settings.sessionId = null; stopBrain(); }
     if (!brain) { const err = startBrain(); if (err) { resolve(err); return; } }
@@ -707,6 +737,7 @@ function rebuildTray() {
     { label: 'Open vault in Obsidian', click: () => shell.openExternal(`obsidian://open?vault=${encodeURIComponent(path.basename(settings.vaultPath))}`) },
     { label: 'Change vault folder…', click: () => pickVault() },
     { label: updateReady ? `Restart to finish updating (v${updateReady})` : 'Check for updates', click: () => checkForUpdates(true) },
+    { label: 'Open Charles log (for fixing problems)', click: () => { if (!fs.existsSync(LOG_FILE)) fs.writeFileSync(LOG_FILE, ''); shell.openPath(LOG_FILE); } },
     { label: 'Start with Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (m) => app.setLoginItemSettings({ openAtLogin: m.checked }) },
     { type: 'separator' },
     { label: 'Quit Charles', click: () => { app.isQuitting = true; app.quit(); } },
