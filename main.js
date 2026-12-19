@@ -585,7 +585,12 @@ ipcMain.on('capsule-drag', (_e, phase, sx, sy) => {
     if (chatWin && chatWin.isVisible()) toggleChat(true);
   }
 });
-ipcMain.on('capsule-menu', () => { rebuildTray(); if (trayMenu) trayMenu.popup({ window: capsuleWin }); });
+ipcMain.on('capsule-menu', () => {
+  rebuildTray(); if (!trayMenu || !capsuleWin) return;
+  // Windows won't show a menu for a window that can't take focus, so let it take focus just while the menu is open.
+  capsuleWin.setFocusable(true); capsuleWin.focus();
+  trayMenu.popup({ window: capsuleWin, callback: () => { if (capsuleWin && !capsuleWin.isDestroyed()) capsuleWin.setFocusable(false); } });
+});
 ipcMain.on('voice-status', (_e, msg) => broadcast('voice-status', msg));
 ipcMain.on('heard', (_e, text) => {
   // Voice input from the capsule: send it like a typed message.
